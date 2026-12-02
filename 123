@@ -5,42 +5,39 @@ import color
 import time
 import runloop
 
-# Setup matching your blocks: Motors on C & D, Color Sensor on B
-motor_pair.pair(motor_pair.PAIR_1, port.C, port.D)
+# --- CHECK YOUR PORTS HERE ---
+# Look at the white cables plugged into the hub:
+LEFT_MOTOR = port.C
+RIGHT_MOTOR = port.D
+LEFT_SENSOR = port.A    # Change if plugged into B, E, or F
+RIGHT_SENSOR = port.B   # Change if plugged into A, E, or F
 
+motor_pair.pair(motor_pair.PAIR_1, LEFT_MOTOR, RIGHT_MOTOR)
+
+# Smooth 2-sensor line follower using reflected light
 def follow_line(duration_ms):
     start_time = time.ticks_ms()
     while time.ticks_diff(time.ticks_ms(), start_time) < duration_ms:
-        # Zig-zag line follow matching your blocks (black vs white)
-        if color_sensor.color(port.B) == color.BLACK:
-            motor_pair.move(motor_pair.PAIR_1, 30, velocity=300)
-        else:
-            motor_pair.move(motor_pair.PAIR_1, -30, velocity=300)
+        left_light = color_sensor.reflection(LEFT_SENSOR)
+        right_light = color_sensor.reflection(RIGHT_SENSOR)
+        
+        # Steers toward whichever sensor sees the dark line
+        steering = int((left_light - right_light) * 0.8)
+        motor_pair.move(motor_pair.PAIR_1, steering, velocity=250)
     motor_pair.stop(motor_pair.PAIR_1)
 
 async def main():
-    # 1. Follow the black line for 2.5 seconds (adjust time to reach the fork)
+    # 1. Follow the black line for 2.5 seconds (adjust ms to stop right at the fork)
     follow_line(2500)
 
-    # 2. Turn off-track toward the top-right stars (negative = left, positive = right)
-    await motor_pair.move_for_degrees(motor_pair.PAIR_1, -180, 100, velocity=250)
-    await motor_pair.move_for_degrees(motor_pair.PAIR_1, 600, 0, velocity=300)
-
-    # 3. Check the star color with Sensor B and push to the matching square
-    detected = color_sensor.color(port.B)
-
-    if detected == color.RED:
-        await motor_pair.move_for_degrees(motor_pair.PAIR_1, 400, 0, velocity=250)
-        await motor_pair.move_for_degrees(motor_pair.PAIR_1, -400, 0, velocity=250)
-
-    elif detected == color.GREEN:
-        await motor_pair.move_for_degrees(motor_pair.PAIR_1, 70, 100, velocity=200)
-        await motor_pair.move_for_degrees(motor_pair.PAIR_1, 450, 0, velocity=250)
-        await motor_pair.move_for_degrees(motor_pair.PAIR_1, -450, 0, velocity=250)
-
-    elif detected == color.BLUE:
-        await motor_pair.move_for_degrees(motor_pair.PAIR_1, 130, 100, velocity=200)
-        await motor_pair.move_for_degrees(motor_pair.PAIR_1, 520, 0, velocity=250)
-        await motor_pair.move_for_degrees(motor_pair.PAIR_1, -520, 0, velocity=250)
+    # 2. Turn left toward the stars in the top-right corner
+    await motor_pair.move_for_degrees(motor_pair.PAIR_1, -180, 100, velocity=200)
+    
+    # 3. Drive forward to scoop/push the first star into the colored square
+    await motor_pair.move_for_degrees(motor_pair.PAIR_1, 800, 0, velocity=250)
+    
+    # 4. Back up out of the square
+    await motor_pair.move_for_degrees(motor_pair.PAIR_1, -500, 0, velocity=250)
 
 runloop.run(main())
+
