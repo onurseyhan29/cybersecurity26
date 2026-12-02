@@ -1,0 +1,46 @@
+from hub import port
+import motor_pair
+import color_sensor
+import color
+import time
+import runloop
+
+# Setup matching your blocks: Motors on C & D, Color Sensor on B
+motor_pair.pair(motor_pair.PAIR_1, port.C, port.D)
+
+def follow_line(duration_ms):
+    start_time = time.ticks_ms()
+    while time.ticks_diff(time.ticks_ms(), start_time) < duration_ms:
+        # Zig-zag line follow matching your blocks (black vs white)
+        if color_sensor.color(port.B) == color.BLACK:
+            motor_pair.move(motor_pair.PAIR_1, 30, velocity=300)
+        else:
+            motor_pair.move(motor_pair.PAIR_1, -30, velocity=300)
+    motor_pair.stop(motor_pair.PAIR_1)
+
+async def main():
+    # 1. Follow the black line for 2.5 seconds (adjust time to reach the fork)
+    follow_line(2500)
+
+    # 2. Turn off-track toward the top-right stars (negative = left, positive = right)
+    await motor_pair.move_for_degrees(motor_pair.PAIR_1, -180, 100, velocity=250)
+    await motor_pair.move_for_degrees(motor_pair.PAIR_1, 600, 0, velocity=300)
+
+    # 3. Check the star color with Sensor B and push to the matching square
+    detected = color_sensor.color(port.B)
+
+    if detected == color.RED:
+        await motor_pair.move_for_degrees(motor_pair.PAIR_1, 400, 0, velocity=250)
+        await motor_pair.move_for_degrees(motor_pair.PAIR_1, -400, 0, velocity=250)
+
+    elif detected == color.GREEN:
+        await motor_pair.move_for_degrees(motor_pair.PAIR_1, 70, 100, velocity=200)
+        await motor_pair.move_for_degrees(motor_pair.PAIR_1, 450, 0, velocity=250)
+        await motor_pair.move_for_degrees(motor_pair.PAIR_1, -450, 0, velocity=250)
+
+    elif detected == color.BLUE:
+        await motor_pair.move_for_degrees(motor_pair.PAIR_1, 130, 100, velocity=200)
+        await motor_pair.move_for_degrees(motor_pair.PAIR_1, 520, 0, velocity=250)
+        await motor_pair.move_for_degrees(motor_pair.PAIR_1, -520, 0, velocity=250)
+
+runloop.run(main())
